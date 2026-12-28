@@ -18,6 +18,8 @@ When a company wants developers to create their own cloud resources, the pattern
 
 **Crossplane** owns the cloud resources that belong to one service. **Helm** is how I ship that API, and how a service author declares a queue the same way they declare a container port or a network allow. **Argo CD** discovers clusters by a label and repositories by a topic, so onboarding is a metadata change, not a new manifest copied by hand. Terraform, or whatever builds the cluster, provisions the network and the cluster and bootstraps Argo CD. Then it steps back.
 
+Developers increasingly ask an AI coding agent, or an internal coding platform, to make that values change. I put the catalog and the dry-run behind one internal MCP server, so every agent drafts the same files a person would. The pull request still goes through git, admission, and Crossplane.
+
 I keep the control plane and the data plane on the same cluster in each environment. The split is logical. A tainted node pool separates platform pods from application pods. Ownership separates the foundation from the claims. A dedicated management cluster, with Argo CD aimed at many workload clusters, is a later step. The ApplicationSets below are already written as that fan-out.
 
 The examples use placeholder names, account ids, and network ids. Copy the shape. Replace the names with your own.
@@ -26,7 +28,7 @@ The examples use placeholder names, account ids, and network ids. Copy the shape
 
 These are the outcomes I look for when a team adopts the pattern. The rest of the article is how each one is implemented, and where it bites.
 
-- **Developer self-service.** A service team adds a bucket, a queue, or a network allow in the repository they already own. For a resource the platform has published as a claim or a chart value, that is the whole change.
+- **Developer self-service.** A service team adds a bucket, a queue, or a network allow in the repository they already own. For a resource the platform has published as a claim or a chart value, that is the whole change. An agent can draft that file from the internal MCP catalog. The merge is still a pull request.
 - **Guardrails.** The composition builds the cloud name, encryption, and tags. NetworkPolicy defaults to deny. An AppProject limits what a service repository may sync, and admission rejects privileged pods, floating image tags, and claims that try to pick their own composition.
 - **Clear ownership.** The foundation owns the network, the cluster, and the Argo CD install. Crossplane owns the objects that belong to one service and change on that service's schedule. Helm is the package on both sides of the platform API: the chart that publishes XRDs, and the chart that emits claims.
 - **Consistency across environments.** Staging and production run the same charts and the same compositions. What changes is an `EnvironmentConfig`: account, VPC, subnets, OIDC issuer. A queue named `orders` becomes `app-orders-staging` in one place and `app-orders-production` in another, from the same values file.
@@ -685,6 +687,37 @@ The door is safe only while someone looks at the failures. These are the ones I 
 - **Drift.** `selfHeal` puts the cluster back to git. It does not, by itself, notice an edit made in the cloud console. Crossplane's `Synced` condition does. I alert on that condition, not only on Argo CD being green.
 - **Open namespaces.** A `workloads=true` namespace with no NetworkPolicy is a failed chart render or a namespace created outside the generator. Admission blocks the next pod. A periodic check still pages, because a namespace with no pods is invisible to that rule.
 - **Images and secrets that bypassed the path.** A digest that does not match a signed image, or a `Secret` committed next to the chart values, shows up as an admission error on the next sync. If it does not, the policy is in `Audit` and I have not finished the rollout.
+
+## Agents draft against one catalog
+
+Teams rarely edit these files by hand in one standard way. A developer asks an AI coding agent, or the company's internal coding platform, to add a queue, a bucket, or a network rule. The request is ordinary. The risk is where the agent learned the shape.
+
+If each agent guesses from stale docs, or by scraping an old repository, the pull request drifts from the platform. It sets a field the XRD no longer accepts, repeats a tag the composition already owns, writes a NetworkPolicy by hand, or pins an image tag instead of a digest. Admission rejects the sync, or the defaults are wrong and the sync succeeds. I have seen both, and the second one is the one that costs a day.
+
+I expose the platform through an internal MCP server, so every agent and the internal coding platform call the same interface.
+
+The server publishes the supported catalog: available claims and XRDs, the Helm chart options, naming and tagging conventions, and the NetworkPolicy values the app chart understands. It also runs a dry-run. The caller submits a draft, the server renders the chart, checks the claim against the XRD schema, and returns the errors. The agent then opens a pull request with a file that already matches the standard.
+
+```yaml
+# drafted after a dry-run against the catalog
+infrastructure:
+  sqs:
+    queues:
+      - name: orders
+        dlq:
+          maxReceiveCount: 5
+networkPolicy:
+  egress:
+    toApps:
+      - name: payments
+        ports: [8080]
+```
+
+The security boundary is the part I am strict about.
+
+The MCP server controls how an agent discovers the catalog and drafts a request. It can read the chart, the schemas, and the conventions, and it can propose `deploy/values.yaml`, `deploy/resources.yaml`, or a claim for validation. Git, Argo CD, the AppProject, admission, and Crossplane remain the enforcement plane. The pull request still has to pass review, the project whitelist, and admission. Crossplane still reconciles the claim. The agent has no credentials for the cluster and no credentials for the cloud. A bad draft fails in the dry-run, in CI, or at admission.
+
+When the chart gains a field, I update the catalog in the same change. The next agent call sees the new rule. I do not republish a prompt and hope every tool still has the old paragraph in context.
 
 ## Trade-offs
 
