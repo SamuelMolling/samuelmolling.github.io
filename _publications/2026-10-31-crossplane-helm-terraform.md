@@ -20,7 +20,7 @@ When a company wants developers to create their own cloud resources, the pattern
 
 Developers increasingly ask an AI coding agent, or an internal coding platform, to make that values change. I put the catalog and the dry-run behind one internal MCP server, so every agent drafts the same files a person would. The pull request still goes through git, admission, and Crossplane.
 
-I keep the control plane and the data plane on the same cluster in each environment. The split is logical. A tainted node pool separates platform pods from application pods. Ownership separates the foundation from the claims. A dedicated management cluster, with Argo CD aimed at many workload clusters, is a later step. The ApplicationSets below are already written as that fan-out.
+I keep the control plane and the data plane on the same cluster in each environment. The split is logical. A tainted node pool separates platform pods from application pods. Ownership separates the foundation from the claims. One cluster or a dedicated management cluster aimed at many workload clusters is a topology and cost choice. The ApplicationSets below select clusters by label, so either layout uses the same pattern.
 
 The examples use placeholder names, account ids, and network ids. Copy the shape. Replace the names with your own.
 
@@ -57,7 +57,7 @@ one cluster
                                   NetworkPolicies from the app chart
 ```
 
-A developer adds a queue by editing values. Replacing the VPC is foundation work, outside the claim. A bad chart sync can still affect the cluster both planes share. That shared fate is the trade-off I accept until a management cluster is worth the extra operational surface. The label selector is what makes that later step a registration change.
+A developer adds a queue by editing values. Replacing the VPC is foundation work, outside the claim. Whether this cluster is the only one, or one of several workload clusters, is a topology choice. The label selector is what lets the same ApplicationSets target either layout.
 
 ## The foundation, then it steps back
 
@@ -723,29 +723,23 @@ When the chart gains a field, I update the catalog in the same change. The next 
 
 I recommend this pattern with the costs attached. Teams that adopt it and pretend the costs are not there are the ones who call me back.
 
-**The environment file can go stale.** Compositions trust `aws-network`. When the network changes, that values file has to change with it. Make the file part of the network review.
+**The hand-off is a values file.** Argo CD syncs the `EnvironmentConfig` from git reliably. The drift sits at the boundary with Terraform. Someone changes the VPC or the subnets in Terraform and forgets to update the matching values file. Compositions keep reading `aws-network`, and the next claim is built against a network the cluster no longer has. The network change and the values file belong in the same review.
 
-**Self-service starts after the API exists.** A queue the chart already knows is a values change. A new cloud product is an XRD, a composition, and a chart template. That lead time is the ownership boundary doing its job. If every request still needs a new composition, the platform API is too small.
+**Self-service covers the API you already modeled.** A queue or a bucket the chart already knows is a values change. A brand-new cloud service still has an upfront cost: an XRD, a Composition, and a Helm template. A one-off Terraform block is faster for that first resource. The platform API pays off when the same resource is requested again.
 
-**Defaults drift.** Schema defaults and chart defaults are two places to express "a queue has a DLQ with five receives." They will disagree. The caller service authors actually use is the chart. Test that path.
+**Defaults drift between the schema and the chart.** The XRD and the app chart can each default "a queue has a DLQ with five receives." They will disagree. Service authors call the chart. Test that path.
 
-**Helm and Go templates share a delimiter.** Escape composition templates inside the chart. The symptom appears on the claim.
+**The name prefix is written twice.** The XRD describes the rule, and the Composition template implements it. When the prefix or the dependency rule changes, both have to move, or the console shows two styles of resource.
 
-**One cluster is one failure domain.** The platform taint keeps a noisy build off the Crossplane nodes. It does not keep an upgrade, a CNI change, or a cluster-scoped network policy from taking Argo CD down together with the services. I accept that while the environment is small enough that a second cluster is more risk than it removes.
+**Discovery is only as strict as the topic and the AppProject.** The generator deploys every repository that carries `argocd-app`. Who can apply that topic, and what the `apps` project is allowed to create, are the real limits.
 
-**The name prefix lives in the composition.** The XRD describes the rule, and the Go template implements it. A sentence in the schema is cheap insurance. When the prefix or the dependency rule changes, both have to move together, or the console shows two styles of resource.
+## Cluster count is a topology choice
 
-**Discovery is only as strict as the topic and the AppProject.** The generator will faithfully deploy a repository that should not have been labeled. Spend the time on who can apply `argocd-app`, and on what the `apps` project is allowed to create.
+The worked example is one cluster per environment. Argo CD, Crossplane, and the workloads share it. The `tier: application` label is on that cluster's Secret, so the generators deploy onto the place they run. That layout is a cost choice. Some companies start there. Others run a management cluster and several workload clusters from the first day. The pattern does not require either one.
 
-**Default-deny is only half of a connection.** The app chart closes each namespace and opens what the values list. A call still needs an egress rule on the caller and an ingress rule on the callee. One-sided values produce a timeout, which is the signal that the other repository's list is stale. And the policies enforce nothing until the CNI, installed with the cluster, is set to enforce them.
-
-## A management cluster is a later step
-
-What I have described is one cluster per environment. Argo CD, Crossplane, and the workloads share it. The `tier: application` label is on that cluster's Secret, so the generators deploy onto the place they run.
-
-The generators are already a fan-out. They select clusters by label, and each Application's destination is that cluster's server. When a company is ready for a hub, the change is a registration. Run Argo CD on a management cluster, leave `tier: application` off its Secret, and set that label only on the workload clusters. The same ApplicationSets target those clusters. The management cluster stays out of the matrix.
+The generators already select clusters by label, and each Application's destination is that cluster's server. A multi-cluster layout is a registration. Run Argo CD on a management cluster, leave `tier: application` off its Secret, and set that label on the workload clusters. The same ApplicationSets target those clusters. The management cluster stays out of the matrix.
 
 Two details follow from the generators as written. The Crossplane addon uses the same cluster selector, so this change installs providers and XRDs on the workload clusters. Keeping Crossplane on the management cluster means a different selector for that addon. And each workload cluster still needs its own `EnvironmentConfig`, because account, VPC, and OIDC issuer differ.
 
-What the extra cluster buys is a failure domain the node taint cannot provide. Upgrading a workload cluster leaves the Argo CD that deploys to it running. What it does not replace is the logical split: Crossplane for the app, Helm as the package, NetworkPolicy from the same chart, and discovery by label. Those are the lines I want in place first. The hub is an additional line, and the selector is already shaped for it.
+A separate management cluster costs more to run, and it splits the failure domain: upgrading a workload cluster leaves the Argo CD that deploys to it running. The logical split stays the same either way: Crossplane for the app, Helm as the package, NetworkPolicy from the same chart, and discovery by label.
 {% endraw %}
