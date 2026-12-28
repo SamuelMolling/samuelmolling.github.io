@@ -45,17 +45,9 @@ The logical split is ownership and placement.
 
 **Nodes.** A node pool named `platform` carries the taint `workload=platform:NoSchedule`. Argo CD, Crossplane, and the cluster addons tolerate it. Application pods land on the other pools. Application namespaces get a `workloads=true` label so network policy has a handle.
 
-```text
-foundation (once per environment)
-  network, cluster, Argo CD bootstrap
-        |
-        v
-one cluster
-  node pool "platform"          workload node pools
-    Argo CD, Crossplane, addons   service pods
-                                  Crossplane claims (S3, SQS, SNS, KMS, secrets)
-                                  NetworkPolicies from the app chart
-```
+![Architecture of the request path, the cluster split, and the cloud resources](/images/crossplane-helm-terraform/architecture.svg)
+
+A developer or a coding agent drafts through the internal MCP server. The merged pull request is what Argo CD syncs. The foundation writes an `EnvironmentConfig`. Crossplane, on the platform node pool, reconciles each claim into a cloud resource.
 
 A developer adds a queue by editing values. Replacing the VPC is foundation work, outside the claim. Whether this cluster is the only one, or one of several workload clusters, is a topology choice. The label selector is what lets the same ApplicationSets target either layout.
 
