@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 1128" width="1040" height="1128" role="img" aria-labelledby="title desc">
+  <title id="title">Architecture of the Crossplane, Helm, and Argo CD pattern</title>
+  <desc id="desc">Developers and coding agents draft requests through an internal MCP server into git. The foundation writes an EnvironmentConfig that Crossplane reads. Argo CD and Crossplane run on the platform node pool. Workloads, claims, and NetworkPolicies run on workload node pools. Crossplane reconciles per-app cloud resources. The same pattern scales to one cluster or many.</desc>
+
+  <rect width="1040" height="1128" fill="#ffffff"/>
+
+  <text x="36" y="40" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="650">How a request becomes a cloud resource</text>
+  <text x="36" y="64" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="14">Logical split inside the cluster. The same selectors work for one cluster or many.</text>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 Z" fill="#3d4c5c"/>
+    </marker>
+  </defs>
+
+  <text x="36" y="96" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="650" letter-spacing="0.06em">AUTHORING</text>
+
+  <rect x="28" y="110" width="268" height="128" rx="8" fill="#f7f8fa" stroke="#d5dbe1" stroke-width="1.25"/>
+  <text x="44" y="136" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Developer or agent</text>
+  <text x="44" y="162" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">AI coding agents</text>
+  <text x="44" y="182" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Internal coding platform</text>
+  <text x="44" y="210" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Asks for a queue, bucket, or allow</text>
+
+  <line x1="304" y1="174" x2="360" y2="174" stroke="#3d4c5c" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="332" y="164" text-anchor="middle" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">request</text>
+
+  <rect x="368" y="110" width="292" height="128" rx="8" fill="#f4f7fb" stroke="#c5d0dc" stroke-width="1.25"/>
+  <text x="384" y="136" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Internal MCP server</text>
+  <text x="384" y="162" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Catalog, schemas, dry-run</text>
+  <text x="384" y="182" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Read and draft only</text>
+  <text x="384" y="210" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">No cluster or cloud write access</text>
+
+  <line x1="668" y1="174" x2="724" y2="174" stroke="#3d4c5c" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="696" y="164" text-anchor="middle" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">draft</text>
+
+  <rect x="732" y="110" width="280" height="128" rx="8" fill="#f7f8fa" stroke="#d5dbe1" stroke-width="1.25"/>
+  <text x="748" y="136" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Git repository / PR</text>
+  <text x="748" y="162" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">values.yaml and claims</text>
+  <text x="748" y="182" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Topic argocd-app</text>
+  <text x="748" y="210" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Review is the write path</text>
+
+  <line x1="872" y1="238" x2="872" y2="286" stroke="#3d4c5c" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="884" y="266" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">merged PR</text>
+
+  <rect x="64" y="294" width="912" height="500" rx="10" fill="#ffffff" stroke="#b7c2cc" stroke-width="1.5"/>
+  <text x="84" y="324" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Kubernetes cluster</text>
+  <text x="248" y="324" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">1 or N clusters, selected by label tier: application</text>
+
+  <rect x="84" y="344" width="872" height="206" rx="8" fill="#f4f7fb" stroke="#c5d0dc" stroke-width="1.25"/>
+  <text x="100" y="370" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="650">Control plane</text>
+  <text x="204" y="370" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">platform node pool · taint workload=platform:NoSchedule</text>
+
+  <rect x="100" y="388" width="264" height="142" rx="6" fill="#ffffff" stroke="#d5dbe1" stroke-width="1"/>
+  <text x="116" y="414" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="650">Argo CD</text>
+  <text x="116" y="440" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Clusters by tier: application</text>
+  <text x="116" y="460" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Repos by topic argocd-app</text>
+  <text x="116" y="480" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">AppProjects limit kinds</text>
+  <text x="116" y="508" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Syncs git into the cluster</text>
+
+  <rect x="380" y="388" width="280" height="142" rx="6" fill="#ffffff" stroke="#d5dbe1" stroke-width="1"/>
+  <text x="396" y="414" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="650">Crossplane</text>
+  <text x="396" y="440" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">XRDs and Compositions</text>
+  <text x="396" y="460" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Packaged as a Helm chart</text>
+  <text x="396" y="480" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Reads EnvironmentConfig</text>
+  <text x="396" y="508" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Reconciles claims to the cloud</text>
+
+  <rect x="676" y="388" width="260" height="142" rx="6" fill="#ffffff" stroke="#d5dbe1" stroke-width="1"/>
+  <text x="692" y="414" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="650">Guardrails</text>
+  <text x="692" y="440" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Pod Security restricted</text>
+  <text x="692" y="460" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Kyverno or Gatekeeper</text>
+  <text x="692" y="480" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">External Secrets</text>
+  <text x="692" y="508" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Admission enforces the chart</text>
+
+  <rect x="84" y="566" width="872" height="206" rx="8" fill="#f8f7f4" stroke="#ddd6cb" stroke-width="1.25"/>
+  <text x="100" y="592" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="650">Data plane</text>
+  <text x="184" y="592" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">workload node pools · namespace label workloads=true</text>
+
+  <rect x="100" y="610" width="264" height="142" rx="6" fill="#ffffff" stroke="#e0dbd3" stroke-width="1"/>
+  <text x="116" y="636" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="650">App pods</text>
+  <text x="116" y="662" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Deployment from the app chart</text>
+  <text x="116" y="682" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Digest-pinned image</text>
+  <text x="116" y="702" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Limits required</text>
+  <text x="116" y="730" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">One namespace per service</text>
+
+  <rect x="380" y="610" width="280" height="142" rx="6" fill="#ffffff" stroke="#e0dbd3" stroke-width="1"/>
+  <text x="396" y="636" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="650">Crossplane claims</text>
+  <text x="396" y="662" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Rendered from infrastructure:</text>
+  <text x="396" y="682" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Short name only</text>
+  <text x="396" y="702" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Composition builds the cloud name</text>
+  <text x="396" y="730" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Account id stays in EnvironmentConfig</text>
+
+  <rect x="676" y="610" width="260" height="142" rx="6" fill="#ffffff" stroke="#e0dbd3" stroke-width="1"/>
+  <text x="692" y="636" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="650">NetworkPolicy</text>
+  <text x="692" y="662" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Default-deny per namespace</text>
+  <text x="692" y="682" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Allows from chart values</text>
+  <text x="692" y="702" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">DNS, ingress, egress</text>
+  <text x="692" y="730" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Rendered by the shared app chart</text>
+
+  <!-- EnvironmentConfig into the control plane -->
+  <path d="M 530 868 L 530 828 L 36 828 L 36 447 L 64 447" fill="none" stroke="#3d4c5c" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="200" y="818" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">EnvironmentConfig</text>
+
+  <!-- Crossplane reconcile out to cloud -->
+  <path d="M 976 447 L 1004 447 L 1004 828 L 874 828 L 874 868" fill="none" stroke="#3d4c5c" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="900" y="818" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">reconcile</text>
+
+  <text x="64" y="856" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="650" letter-spacing="0.06em">FOUNDATION, ONCE PER ENVIRONMENT</text>
+  <text x="736" y="856" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="650" letter-spacing="0.06em">CLOUD</text>
+
+  <rect x="64" y="868" width="268" height="148" rx="8" fill="#f7f8fa" stroke="#d5dbe1" stroke-width="1.25"/>
+  <text x="80" y="896" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Terraform / foundation</text>
+  <text x="80" y="922" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">VPC and cluster</text>
+  <text x="80" y="942" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Argo CD bootstrap</text>
+  <text x="80" y="970" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Then it steps back</text>
+  <text x="80" y="990" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Cluster label tier: application</text>
+
+  <line x1="340" y1="942" x2="372" y2="942" stroke="#3d4c5c" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="356" y="932" text-anchor="middle" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">outputs</text>
+
+  <rect x="380" y="868" width="300" height="148" rx="8" fill="#f4f7fb" stroke="#c5d0dc" stroke-width="1.25"/>
+  <text x="396" y="896" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">EnvironmentConfig</text>
+  <text x="396" y="922" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Account, VPC, subnets</text>
+  <text x="396" y="942" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">OIDC issuer</text>
+  <text x="396" y="970" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Synced from git by Argo CD</text>
+  <text x="396" y="990" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Compositions read account and network</text>
+
+  <rect x="736" y="868" width="276" height="148" rx="8" fill="#f6f8f6" stroke="#cdd6cf" stroke-width="1.25"/>
+  <text x="752" y="896" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Per-app resources</text>
+  <text x="752" y="922" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">SQS, S3, SNS, KMS</text>
+  <text x="752" y="942" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Encryption and tags by default</text>
+  <text x="752" y="970" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Name prefix from the composition</text>
+  <text x="752" y="990" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Reconciled by Crossplane</text>
+
+  <text x="36" y="1052" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Agents draft. Git, Argo CD, admission, and Crossplane enforce. The MCP server never writes to the cluster or the cloud.</text>
+  <text x="36" y="1076" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">A management cluster is optional. Label tier: application decides which clusters receive workloads.</text>
+</svg>
