@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 760" width="1040" height="760" role="img" aria-labelledby="title desc">
+  <title id="title">Reference path for an internal knowledge base with a small graph</title>
+  <desc id="desc">Sources are ingested with provenance, a content hash, and an ACL. Documents are chunked on structure. Chunks feed a lexical index, a vector index, and a small graph of entities, aliases, and edges. Retrieval filters by the caller's access before ranking, fuses the lists, reranks, and returns cited passages. Evaluation feeds changes back to ingest.</desc>
+
+  <rect width="1040" height="760" fill="#ffffff"/>
+
+  <text x="36" y="40" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="650">From a source document to a cited passage</text>
+  <text x="36" y="64" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="14">Access control runs on the indexes and on the graph, before fusion and rerank.</text>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 Z" fill="#3d4c5c"/>
+    </marker>
+  </defs>
+
+  <text x="36" y="96" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="650" letter-spacing="0.06em">INGEST</text>
+
+  <rect x="28" y="110" width="220" height="108" rx="8" fill="#f7f8fa" stroke="#d5dbe1" stroke-width="1.25"/>
+  <text x="44" y="136" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Sources</text>
+  <text x="44" y="162" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Repos, issues, docs</text>
+  <text x="44" y="182" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Webhooks or CDC</text>
+  <text x="44" y="202" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Edits, deletes, ACL changes</text>
+
+  <line x1="248" y1="164" x2="292" y2="164" stroke="#3d4c5c" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="300" y="110" width="240" height="108" rx="8" fill="#f4f7fb" stroke="#c5d0dc" stroke-width="1.25"/>
+  <text x="316" y="136" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Document record</text>
+  <text x="316" y="162" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">URL, author, updated at</text>
+  <text x="316" y="182" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Content hash and ACL</text>
+  <text x="316" y="202" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Skip unchanged documents</text>
+
+  <line x1="540" y1="164" x2="584" y2="164" stroke="#3d4c5c" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="592" y="110" width="200" height="108" rx="8" fill="#f4f7fb" stroke="#c5d0dc" stroke-width="1.25"/>
+  <text x="608" y="136" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Chunks</text>
+  <text x="608" y="162" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Split on headings</text>
+  <text x="608" y="182" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Keep section title</text>
+  <text x="608" y="202" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Copy the document ACL</text>
+
+  <line x1="792" y1="164" x2="836" y2="164" stroke="#3d4c5c" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="844" y="110" width="168" height="108" rx="8" fill="#f7f8fa" stroke="#d5dbe1" stroke-width="1.25"/>
+  <text x="860" y="136" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Small graph</text>
+  <text x="860" y="162" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Fixed entity types</text>
+  <text x="860" y="182" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Aliases and edges</text>
+  <text x="860" y="202" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Source chunk on each edge</text>
+
+  <text x="36" y="258" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="650" letter-spacing="0.06em">INDEXES</text>
+
+  <rect x="28" y="272" width="300" height="100" rx="8" fill="#f7f8fa" stroke="#d5dbe1" stroke-width="1.25"/>
+  <text x="44" y="300" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Lexical index</text>
+  <text x="44" y="326" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Identifiers, error codes, names</text>
+  <text x="44" y="348" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Exact tokens the embedding misses</text>
+
+  <rect x="370" y="272" width="300" height="100" rx="8" fill="#f7f8fa" stroke="#d5dbe1" stroke-width="1.25"/>
+  <text x="386" y="300" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Vector index</text>
+  <text x="386" y="326" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Paraphrase and nearby meaning</text>
+  <text x="386" y="348" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Cap chunks to the model token limit</text>
+
+  <rect x="712" y="272" width="300" height="100" rx="8" fill="#f7f8fa" stroke="#d5dbe1" stroke-width="1.25"/>
+  <text x="728" y="300" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Graph list</text>
+  <text x="728" y="326" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Resolve aliases, walk one hop</text>
+  <text x="728" y="348" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12">Only entities the caller may see</text>
+
+  <line x1="178" y1="372" x2="178" y2="412" stroke="#3d4c5c" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="520" y1="372" x2="520" y2="412" stroke="#3d4c5c" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <line x1="862" y1="372" x2="862" y2="412" stroke="#3d4c5c" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <text x="36" y="404" fill="#5c6770" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="12" font-weight="650" letter-spacing="0.06em">RETRIEVE</text>
+
+  <rect x="28" y="420" width="984" height="88" rx="8" fill="#eef3f8" stroke="#b7c6d6" stroke-width="1.25"/>
+  <text x="44" y="450" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Filter by the caller, then rank</text>
+  <text x="44" y="476" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Chunks, entities, aliases, and edges are visible only when the caller can read a supporting source. Unknown users see public rows only.</text>
+
+  <line x1="520" y1="508" x2="520" y2="540" stroke="#3d4c5c" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="28" y="548" width="300" height="88" rx="8" fill="#f4f7fb" stroke="#c5d0dc" stroke-width="1.25"/>
+  <text x="44" y="578" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Fuse the lists</text>
+  <text x="44" y="604" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Reciprocal rank fusion</text>
+
+  <line x1="328" y1="592" x2="364" y2="592" stroke="#3d4c5c" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="372" y="548" width="300" height="88" rx="8" fill="#f4f7fb" stroke="#c5d0dc" stroke-width="1.25"/>
+  <text x="388" y="578" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Rerank the head</text>
+  <text x="388" y="604" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Cross-encoder on the top candidates</text>
+
+  <line x1="672" y1="592" x2="708" y2="592" stroke="#3d4c5c" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <rect x="716" y="548" width="296" height="88" rx="8" fill="#f4f7fb" stroke="#c5d0dc" stroke-width="1.25"/>
+  <text x="732" y="578" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="650">Cited passages</text>
+  <text x="732" y="604" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Document, section, and source URL</text>
+
+  <rect x="28" y="668" width="984" height="64" rx="8" fill="#f7f8fa" stroke="#d5dbe1" stroke-width="1.25"/>
+  <text x="44" y="696" fill="#1c2430" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="650">Evaluate on questions the builder did not write</text>
+  <text x="44" y="718" fill="#3d4c5c" font-family="system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="13">Hit rate, complete multi-document recall, ACL leaks, freshness, and latency. A tuned blind set stops being blind.</text>
+</svg>
