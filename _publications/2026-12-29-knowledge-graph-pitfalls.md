@@ -2,7 +2,7 @@
 title: "Internal knowledge bases and knowledge graphs: pitfalls and practices"
 collection: publications
 permalink: /publications/knowledge-graph-pitfalls
-excerpt: 'People and agents ask an internal knowledge base for owners, decisions, and the documents behind them. This article covers the pitfalls that make those answers wrong or leaky, and the practices that keep a small graph honest: a rigid ontology, entity resolution, provenance, time, access control on derived data, and evaluation that the builder did not write.'
+excerpt: 'People and agents ask an internal knowledge base who owns a service, who is on call, and what the team decided. This article covers the pitfalls that make those answers wrong or leaky, and the practices that keep a small graph honest.'
 date: 2026-12-29
 venue: 'Personal website'
 tags:
@@ -15,384 +15,148 @@ tags:
 {% raw %}
 ## Summary
 
-An internal knowledge base stores documents from several systems and returns the passages that answer a question. A knowledge graph adds the things those documents talk about, and the relations between them: which team owns a service, which decision a person wrote, which service depends on another.
+An internal knowledge base stores documents and returns the passages that answer a question. A knowledge graph adds the things those documents talk about, and how they connect. A team owns a service. A person wrote a decision. One service depends on another.
 
-I built a small POC to see how far one relational database can go for that job, and where the usual shortcuts fail. The corpus is small. The access lists are example data. The numbers below are from that POC, and they are evidence for the pitfalls, not a product benchmark.
+I built a small POC to see where the usual shortcuts fail. The numbers below come from that POC. They show the pitfalls. They are not a product benchmark.
 
-The short version of what I would carry into a company system:
+What I would carry into a company system:
 
-- Score the system on questions the builder did not write, and on whether every required document came back.
-- Search with keywords and vectors together, then rerank. A vector index alone misses identifiers and paraphrases in different ways.
-- Enforce access on chunks and on every derived row: entities, aliases, edges, summaries, and caches.
-- Keep the ontology small and typed. Resolve aliases against a catalog. Put a source and a validity interval on facts that change.
-- Stay on tables until the questions need multi-hop walks, corpus-wide summaries, or facts that change often.
+- Test with questions the builder did not write.
+- Search with keywords and vectors, then rerank.
+- Apply access rules to documents and to the graph.
+- Keep entity types small. Resolve nicknames. Record where a fact came from, and when it was true.
+- Stay on ordinary tables until the questions need longer walks across the graph.
 
-## Knowledge base, knowledge graph, and when each one is enough
+## Knowledge base or knowledge graph
 
-A knowledge base answers "which passage says this?" The unit of retrieval is a chunk of a document, with a link back to the source.
+A knowledge base answers "which passage says this?" The unit is a chunk of a document, with a link back to the source.
 
-A knowledge graph answers "which things are connected, and how?" The unit is an entity and an edge. "Who owns invoice-service?" is a graph question if the owner lives in a catalog page and the old name lives in a glossary. "What are the main themes in this design repo?" is a different graph question: it needs a view of the whole corpus, not one passage.
+A knowledge graph answers "which things are connected?" The unit is an entity and a relation. "Who owns `billing-api` now?" is a graph question when the owner is on a team page and the old name, `invoice-service`, is in a glossary. "Which services depend on the payments queue, and who is on call?" needs more than one document. "What did we decide about retries, and why?" needs the decision and the reason, which often live on different pages.
 
-I use a graph when the question cannot be answered from one chunk, or when the same thing appears under several names. I do not start with a graph because the documents mention people and services. Mentions are not relations. A relation needs a type, a source, and a rule for who may see it.
+I add a graph when one passage cannot answer the question, or when the same thing has several names. A mention is not yet a relation. A relation needs a type, a source, and a rule for who may see it. Most internal questions are still passage questions. The graph pays off when the question crosses documents, or uses a nickname the page never prints.
 
-Most internal questions I see are still passage questions. Hybrid search over chunks covers them. The graph earns its cost on the questions that cross documents, and on the questions that use a nickname the document never prints.
+## The POC
 
-## The POC behind the examples
+The POC keeps documents, chunks, keyword search, vector search, and a small graph in one Postgres database. Search finds the services named in the question, follows one relation, merges the result lists, and reranks the top of the list. It returns passages with their source. It does not write an answer.
 
-The POC keeps documents, chunks, a lexical index, a vector index, and a small ontology in one Postgres database. Lexical ranking uses `ts_rank_cd`, which scores term density. It is not BM25. Embeddings come from a local model with a 512-token cap. 35 of 1,398 chunks are longer than that cap, so part of those chunks never enters the vector.
+The corpus is a public open-source design-docs repository plus some synthetic company docs, with example permissions.
 
-The corpus is 214 documents: the public README and 55 ADRs from [nats-io/nats-architecture-and-design](https://github.com/nats-io/nats-architecture-and-design), 140 issues from the same repository, and 18 synthetic documents for a fictional company. Every ACL is example data. Public documents are marked public, except eight marked restricted only to test leakage. The synthetic documents use example groups. No private drive content was read.
-
-Search resolves aliases in the question, expands one hop along edges, runs lexical and vector retrieval, adds a graph list of chunks tied to those entities, fuses the lists with reciprocal rank fusion, and reranks the first 30 chunks with a local cross-encoder. The POC returns passages. It does not generate an answer.
-
-A hit means at least one gold document appears in the top five chunks. That definition is generous for questions that need two or three documents. I report the stricter count separately.
-
-Limits that apply to every number in this article: the corpus is small and in English, the ACLs are examples, lexical ranking is `ts_rank_cd`, and the embedding model truncates at 512 tokens. Graph expansion was added after a failure on the builder-written set, so that set is not held out.
+A hit means at least one expected document appears in the top five passages. That rule is too kind for a question that needs two or three documents. I count those separately.
 
 ## Pitfalls
 
-Each pitfall below has a symptom, a cause, and the practice that prevents it. The measurements are from the POC.
+Each pitfall has three parts: what you see, why it happens, and what to do.
 
-### Evaluating on the questions you wrote
+### Testing on the questions you wrote
 
-**Symptom.** The demo scores above 95 percent. The first real users ask differently, and the same system misses.
+The demo looks excellent. The first real users ask in other words, and the same system misses. The builder writes questions in the words the index already knows, then tunes against those questions. In the POC, questions written by the builder scored about 96 percent. A blind set, written without the code or the first question list, scored about 83 percent. Collect questions from the people who will use the system, with the documents that answer them. For a question that needs several documents, score whether every document came back. Once you tune on a blind set, write a new one.
 
-**Why it happens.** The person who built retrieval writes questions in the vocabulary of the index, and then tunes against those questions. The builder-written set in the POC was 54 question-and-user pairs. Top-5 hit rate was 96.3 percent. Without the reranker it was 85.2 percent. Without the graph list it was 92.6 percent. Without both it was 81.5 percent.
+### Vector search alone
 
-A blind set of 23 scored questions, written without the code, the ranking, or the first question list, scored 82.6 percent with the reranker and 56.5 percent without it. Direct questions were 8/8. Alias questions were 3/7. Cross-entity questions were 8/8 if any gold document counted, and 2/8 if every gold document had to land in the top five.
-
-A second blind set of 30 questions scored 29/30. Its alias questions were easier: 9/10 already hit. Who wrote the set matters. How hard the set is matters just as much. After a blind set is used to tune the system, it is no longer blind.
-
-**Practice.** Collect questions from people who will use the system, with the documents that answer them. Split direct, alias, and multi-document questions. For multi-document questions, score complete recall, not "at least one." Keep one set untouched until a change is ready to measure. Re-run leakage checks on the same change.
-
-### Vector-only search
-
-**Symptom.** A question that names an ADR, an error code, or a service id returns nearby prose and misses the page that contains the token. A question that describes a symptom without the document's words also misses.
-
-**Why it happens.** Embeddings are good at paraphrase and weak at rare identifiers. Keyword search is the reverse. In the POC, alias questions on the first blind set were the weak category: 3/7. Two of those misses were recall failures. The gold document was not in the candidate list at all: one was absent from the top 74 results, the other from the top 77. Paraphrase does not always land near the right vector, and a registered alias only helps when the question uses that alias.
-
-**Practice.** Run lexical and vector retrieval, fuse the ranks, and keep identifiers in the lexical index. Treat alias resolution as a separate step from embedding similarity. Measure recall of the candidate pool, not only the top five. A document that never entered the pool cannot be reranked into the answer.
+A question that names `billing-api`, an error code, or a queue returns nearby prose and misses the page with that exact name. A question that describes a symptom, without the words on the page, also misses. Embeddings are good at paraphrase and weak at rare names. Keyword search is the reverse. Run both, and merge the ranks. Resolve nicknames as their own step. A document that never entered the candidate list cannot be reranked into the answer.
 
 ### No reranker
 
-**Symptom.** The right document is in the candidate list and still sits at rank 6 or 7. Generic pages, such as a repository README, fill the top five.
+The right runbook is in the candidate list and still sits just outside the top five. A generic overview page fills the list. The first search scores the question and the passage separately. A reranker reads them together, so the order is usually better. Without the reranker, the blind score in the POC fell to about 57 percent. Rerank a short head of the merged list. If the right document was in the list and still missed the top five, that is a ranking problem. If it was never in the list, a reranker cannot help.
 
-**Why it happens.** First-stage scores compare a query representation with a document representation. They do not read the pair together. On the builder-written set, removing the reranker dropped the hit rate from 96.3 percent to 85.2 percent. On the first blind set the drop was from 82.6 percent to 56.5 percent. On that blind set, one alias question had the gold ADR at rank 1 after fusion and at rank 7 after the reranker, so the reranker can also demote a correct hit. It still moved the set average by a wide margin. The cost in the POC was latency: on the builder-written set, mean latency went from 54 ms without the reranker to 523 ms with it, after graph access control was in place.
+### Access checks that stop at the document
 
-**Practice.** Rerank a short head of the fused list. Log cases where the gold document was in the pool and outside the top five. Those are ranking failures. Cases where it was absent from the pool are recall failures, and a reranker will not fix them.
-
-Widening the pool is not the same fix. In a later lab, raising candidates from 40 to 160 brought missing gold documents into the pool. On the first blind set, the two earlier recall misses then sat at ranks 123 and 173. The reranker only saw the first 30, so the top-five score did not recover. The measured lab configuration on the second blind set also kept generated terms in the lexical index. Complete candidate recall rose from 27/30 to 30/30, and the top-five score moved from 29/30 to 28/30.
-
-### Access checks after retrieval, or missing on the graph
-
-**Symptom.** A search result hides a restricted document, and a debug field, an alias lookup, or a one-hop expansion still prints the restricted service name. Or the user gets two results because restricted chunks occupied the top of the list and were removed afterwards.
-
-**Why it happens.** Retrieval ranks first, and a later filter drops what the user cannot read. The restricted rows already influenced the ranking. The other version of the same bug is narrower: documents and chunks have access control, and the ontology tables do not. In the POC, before row-level security on the ontology, entity names were visible to any user, including restricted service names. Chunk search itself returned 0 leaks across 310 returned chunks and 11 adversarial queries. The graph was the hole.
-
-**Practice.** Filter on the index scan, before fusion and before the reranker. Give derived data the same rule. In the POC, an entity is visible only when it is linked to a chunk the caller can read. An alias follows its entity. An edge is visible only when both ends and at least one source chunk are visible. After that change, the ontology leak test passed. Mean latency on the builder-written set moved from 473 ms to 523 ms. The hit rate stayed 52/54.
-
-The application role must not own the tables, must not be a superuser, and must not bypass row-level security. The user id comes from the authenticated session. A missing or unknown user sees public rows only.
+Search hides a restricted runbook, and an alias lookup or a one-hop walk still prints the restricted service name. Or the user gets almost no results, because restricted passages filled the top of the list and were removed afterwards. Ranking first, then filtering, lets hidden rows change the order. The narrower bug is access control on chunks, and none on the graph. In the POC, chunk search had 0 leaks. Entity names still leaked until the graph tables got row-level security. Filter before ranking. Show an entity, an alias, or a relation only when the caller can read a source that supports it. An unknown user sees public rows only.
 
 ```sql
 -- An entity is visible only through a chunk the caller can already read.
--- The subquery runs under the chunks policy.
 CREATE POLICY entities_acl ON entities FOR SELECT
   USING (EXISTS (
     SELECT 1 FROM chunk_entities ce
     JOIN chunks c ON c.id = ce.chunk_id
     WHERE ce.entity_id = entities.id
   ));
-
-CREATE POLICY edges_acl ON edges FOR SELECT
-  USING (
-    EXISTS (SELECT 1 FROM entities e WHERE e.id = edges.src_id)
-    AND EXISTS (SELECT 1 FROM entities e WHERE e.id = edges.dst_id)
-    AND EXISTS (
-      SELECT 1 FROM edge_sources es
-      WHERE es.src_id = edges.src_id
-        AND es.dst_id = edges.dst_id
-        AND es.rel = edges.rel
-    )
-  );
 ```
 
-One remaining limit in the POC: a caller who can see an entity can see its seeded aliases, even if a specific alias appears only in a chunk that caller cannot read. Generated aliases can carry the ACL of the source document. Seeded aliases still follow the entity. Close that gap before the alias list itself is sensitive.
+### A loose graph, and skipped nicknames
 
-### Ontology sprawl
+After a week of extraction the graph has dozens of types. The same fact is stored as `owns`, `owner`, and `responsible_for`. "Who owns `invoice-service`?" misses the page that only says `billing-api`. An extractor invents a type for every noun, and each spelling becomes a different thing. Write a small list of types and relations before extraction. Import services, teams, and people from catalogs the company already keeps. Resolve names against a curated alias table. In the POC, generated aliases did not help. Some of them were generic words such as `api` and `customer`. Sample any alias a model proposes before it enters search. A caller who cannot see the entity must not resolve its alias.
 
-**Symptom.** The graph has dozens of entity types and relation names after a week of extraction. The same fact is stored as `owns`, `owned_by`, `owner`, and `responsible_for`. Queries and access rules cannot keep up.
+### Facts with no date
 
-**Why it happens.** An extractor is asked to "find the entities and relations," and it invents a type for every noun phrase. The schema stops being a contract. Downstream jobs cannot tell a service from a nickname of a service.
+The graph says the Payments Team owns `billing-api`. The incident review asks who owned it on the day of the outage. The current owner is the only owner on record, so the answer is today's team. Ingest keeps the latest catalog row and drops the previous one. Store a start and an end on the relation. When ownership changes, close the old relation and add a new one. "Who owns this now?" reads the relation that is open today. An incident question reads the relation that was open on that date. The POC did not store these dates. I would add them before using the graph for incident history.
 
-**Practice.** Write a small ontology before extraction. The POC allowed five entity types: Service, Team, Person, Repo, and Decision. It allowed five relations: `owns`, `member_of`, `decided`, `depends_on`, and `described_in`. A new type is a schema change, reviewed like any other contract. If a mention does not fit, leave it as text on the chunk. Do not add a type to avoid that decision.
+### No source and no citation
 
-Import entities from catalogs the company already maintains: the service catalog, the team directory, the decision log. Extraction then links mentions to those ids. It does not mint a new entity for every spelling.
+The system returns a fluent paragraph. Nobody can open the runbook, the section, or the relation that justified it. Chunks were stored as text, and relations were stored as pairs of names. Keep the URL, author, update time, and permission list on every document. Keep the section title on every chunk. Keep the source passage on every relation. Return those fields with each hit. If a later step writes an answer, each claim should cite a passage. If the passages do not support the claim, the system should say so.
 
-### Skipped entity resolution
+### Chunks that break the page
 
-**Symptom.** "Who owns invoice-service?" misses the page that only says `billing-api`. The graph has two nodes for one service. A dependency walk stops at the old name.
+A table row is split from its header. A decision is separated from the title of the design doc. Several chunks of one long page fill the top five, and the second document the question needs never appears. A fixed character window ignores headings, lists, and code blocks. Split on the document's own structure, and keep the heading on the chunk. Measure length in the embedding model's tokens, including any title you prepend. For questions that need several documents, limit how many chunks of one document can fill the result list.
 
-**Why it happens.** Documents use the current name, the previous name, an abbreviation, and a nickname. Without a resolution step, each string is a different thing. The POC seeded aliases such as `invoice-service` and `bill-svc` for `billing-api`, and `the ledger` for `ledger-svc`. A chunk links to an entity when the text contains an alias as a whole word.
+### Stale indexes, and extraction nobody checked
 
-Generated aliases did not repair the remaining misses. A local 3B model produced 2,020 aliases in about 43 minutes of CPU time. On the second blind set the top-five score moved from 29/30 to 28/30. On the first blind set it stayed 19/23. Some generated aliases were generic words such as `api`, `customer`, and `slack`. A short generic alias is a poor key for resolution. Query rewrite with the same local model added seconds per query and left the first blind set at 19/23. I would leave both off until a sampled alias list beats the catalog on a held-out set.
-
-**Practice.** Resolve names against a curated alias table, with a normalized form and a source. Require whole-word matches for short aliases. Sample generated aliases before they enter retrieval. Prefer the catalog and the glossary over a model that proposes synonyms. Keep resolution inside the access filter: a caller who cannot see the entity must not resolve its alias.
-
-### Facts with no time dimension
-
-**Symptom.** The graph says a team owns a service. The incident review asks who owned it on the day of the outage. The current edge is the only edge, so the answer is today's owner.
-
-**Why it happens.** Ingest upserts the latest catalog row and deletes the previous one. The knowledge base becomes a mirror of the present. Decisions, owners, and dependencies change, and the old fact is still the fact that explains a past document.
-
-**Practice.** Store validity on the edge: `valid_from`, `valid_to`, and the source that opened or closed it. When ownership changes, close the old edge and insert a new one. Do not delete the old edge. Retrieval for "who owns this now" reads edges whose interval contains the query time, defaulting to now. Retrieval for an incident reads the interval that contains the incident time. The POC did not store validity intervals. That is a gap, and it is the first graph feature I would add before using the graph for incident history.
-
-Invalidating is also how you handle a retracted document. The chunks leave the search index. The edges that only those chunks supported get a `valid_to`. The history stays available to a caller who is allowed to see the source.
-
-### No provenance or citations
-
-**Symptom.** The system returns a fluent paragraph. Nobody can open the document, the section, or the edge that justified it. A wrong extraction cannot be traced.
-
-**Why it happens.** Chunks are stored as text without the source URL, author, or update time. Edges are stored as pairs of names. When an answer is challenged, the only record is the model output.
-
-**Practice.** Every document row keeps source, URL, author, source update time, content hash, and ACL. Every chunk keeps the document id, the section heading, and a copy of the ACL. Every edge keeps the chunks that support it. The POC added `edge_sources` for that reason: an ADR edge points at a chunk of that ADR, and a synthetic catalog edge points at the chunks that mention both ends. The search response returns the document key and the heading with each passage. If a later step writes an answer, each claim cites those passages. If the passages do not support the claim, the system says so.
-
-### Chunking that breaks structure
-
-**Symptom.** A table row is split from its header. A decision is separated from the ADR title. Several chunks of the same long page fill the top five, and the second required document never appears.
-
-**Why it happens.** A fixed character window ignores headings, lists, and code fences. The POC splits on Markdown headings and packs paragraphs up to a character budget, keeping the section title on the chunk. The embedding model still counts tokens. A paragraph under the character budget can exceed 512 tokens once the document title and the section title are included. Those 35 chunks are the ones that lose tail text in the vector.
-
-Search also returns chunks, not documents. The top five can be five slices of one ADR.
-
-**Practice.** Split on the document's own structure. Measure chunk size in the tokenizer of the embedding model, including the title you prepend. Keep the heading on the chunk so a hit can be cited. For multi-document questions, cap how many chunks of one document may occupy the result list, or retrieve per entity and then merge. The POC did not cap chunks per document, and several top-five lists repeated the same document. Complete recall on cross-entity questions stayed at 2/8 and 1/12.
-
-### Stale indexes, and no change feed
-
-**Symptom.** An edited page is still searched in its old form. A revoked permission still returns the document. A deleted page still appears, or its entities still expand the query.
-
-**Why it happens.** The index is rebuilt on a nightly job, or only when someone remembers. Permission changes are treated as content changes, or ignored. Deletes never arrive.
-
-**Practice.** Drive ingest from the source: a webhook, a change stream, or a poll that compares content hashes. Hash the title, the body, and the ACL together, so a permission change reindexes even when the text is identical. Skip unchanged documents. On delete, remove chunks and the graph links that depended on them. Measure time from the source change to the search result, and time from an ACL revocation to the document disappearing for that user.
-
-In the POC, an edit became searchable in 1.329 seconds, and an ACL revocation hid the document for the affected user in 0.645 seconds. A second user who still had access continued to see it. A re-ingest with no changes took 0.022 seconds and updated 0 of 214 documents. Those clocks start when ingest runs. They do not include the wait for a webhook or the next sync. The POC reused files already downloaded. A company system needs the feed, and a monitor on feed lag.
-
-### Trusting extraction without sampling
-
-**Symptom.** The graph looks complete. A sample of edges shows the wrong owner, a dependency copied from a hypothetical, or a relation whose only evidence is a heading in a table of contents.
-
-**Why it happens.** Extraction is cheap to run and expensive to read. The pipeline stores every triple the model emitted. Nobody labels a sample, so the error rate is unknown. The same trust problem shows up in generated aliases: volume looks like coverage.
-
-**Practice.** Sample entities, aliases, and edges before they affect retrieval. Record precision on that sample. Keep the extractor's output in a staging table until the sample passes. Prefer deterministic extraction where the source is structured: an ADR id, an author field, a catalog row. The POC built Decision, Person, and Repo nodes with rules, and took services, teams, and seed aliases from a hand-written catalog. Use a model for the unstructured remainder, and keep the source chunk on every accepted edge.
-
-### A graph database before the questions need one
-
-**Symptom.** The team operates a second database, a sync job, and a new access model. The questions in the evaluation set are still "find the passage" and "who owns this service."
-
-**Why it happens.** Graph tools are the visible part of the design. The questions that need them are multi-hop, corpus-wide, or temporal, and those questions were never written down.
-
-**Practice.** Write the questions first. Relational tables are enough while the walks are one or two hops, the ontology is small, and the same database already enforces access on chunks. The POC stored entities, aliases, and edges as tables and expanded one hop in SQL. Turning that graph list off moved the builder-written hit rate from 96.3 percent to 92.6 percent. The harder result was elsewhere: cross-entity questions often returned one gold document and not the others.
-
-I would consider a dedicated graph store when traversals go past a couple of hops, the relation set is large, and those traversals are a frequent query, not an occasional expansion. I would consider a GraphRAG-style pipeline when the question is about the corpus as a whole, such as themes across a design history, and I can pay for community summaries and their refresh. I would consider a LightRAG-style mix of an extracted graph and vector search when questions routinely need several documents and incremental updates matter. I would consider a temporal graph, in the Graphiti style, when facts change and the question names a time. None of those tools was measured in this POC. The decision is about the questions and the operating cost, including access control on every derived summary.
-
-Until those questions show up in the evaluation set, the work that moves the score is hybrid retrieval, reranking, access control, and complete recall on multi-document questions.
+An edited runbook is still searched in its old form. A revoked permission still returns the page. The graph also shows the wrong owner, because every extracted relation was stored and nobody read a sample. A nightly rebuild misses deletes and permission changes. Extraction is cheap to run and slow to check. Refresh from the source when a document is edited, deleted, or re-permissioned. Hash the text and the permission list together, so a permission change is treated as a change. Sample entities, aliases, and relations before they affect search. Prefer a catalog row or an author field over a model guess. Keep the source passage on every relation you accept.
 
 ## Graph modeling that stays small
 
-### Types first
-
-An ontology is the list of entity types, the list of relation types, and the rules for which types a relation may connect. Keep it rigid.
+Use a fictional company with services, teams, people, runbooks, incidents, and design docs. The ontology is the list of types, the list of relations, and which types a relation may connect.
 
 | Type | Example | Where it comes from |
 |---|---|---|
 | Service | `billing-api` | Service catalog |
-| Team | `Payments Team` | Team directory |
-| Person | an ADR author | Source metadata |
-| Repo | the design repository | Source metadata |
-| Decision | `ADR-6` | The ADR itself |
+| Team | Payments Team | Team directory |
+| Person | the on-call engineer | Team directory |
+| Document | a runbook or a design doc | The source itself |
+| Decision | the retry decision | The design doc |
+| Incident | the March outage | The incident review |
 
 | Relation | From | To |
 |---|---|---|
-| `owns` | Team | Service |
-| `member_of` | Person | Team |
-| `decided` | Person | Decision |
-| `depends_on` | Service | Service |
-| `described_in` | Decision | Repo |
+| `owns` | Payments Team | `billing-api` |
+| `member_of` | a person | Payments Team |
+| `on_call` | a person | `billing-api` |
+| `depends_on` | checkout | the payments queue |
+| `decided` | a person | the retry decision |
+| `described_in` | the retry decision | the design doc |
 
-If a model proposes `ServiceOwner` or `related_to`, reject it. Map the mention onto a type you already have, or leave it unresolved.
+If a model proposes `related_to`, reject it. Map the mention onto a type you already have, or leave it as text.
 
-### Resolution
+Aliases map a string to one entity. `invoice-service` and `billing-api` are the same service. Store the alias, the entity, and where the alias came from. Match whole words. A short alias such as `api` otherwise matches half the corpus. Resolve the question before you walk the graph, and only across rows the caller can see.
 
-Resolution maps a string in a question or a chunk to one entity id. The alias table is the map. Store the raw alias, a normalized alias, the entity id, and the source of the alias. Resolve the question before expansion. Expand with aliases of the resolved entities and of their one-hop neighbors, and only for rows the caller can see.
+A relation without a source cannot inherit access, and it cannot be checked. Store the passage that supports it. A relation without dates cannot answer "who owned `billing-api` during the March incident?" Store when the fact started and when it ended. The current fact is the one whose dates include today. When the fact ends, close the relation. Do not delete it.
 
-Whole-word matching matters. A short alias such as `js` or `api` will otherwise match inside unrelated tokens, or match half the corpus.
+Chunks copy the document permission list, so the filter does not need a join. A restricted service name is restricted information. Show the entity, the alias, or the relation only when the caller can read a source that supports it. The search role must not own the tables, and it must not bypass row-level security.
 
-### Provenance and time on the edge
+Search itself stays simple. Keyword search catches names such as `billing-api`. Vector search catches a paraphrase, such as "the old invoicing service." A third list comes from the graph: passages tied to the named service, and to its neighbors one step away. Merge the three lists by rank, then rerank the top of the result. In the POC, questions that needed several documents rarely returned all of them: about 2 in 8 on one blind set, and about 1 in 12 on the other. Finding one useful page is not the same as finding every page the answer needs.
 
-An edge without a source cannot inherit access, and it cannot be audited. Store the supporting chunk ids. An edge without time cannot answer a historical question. Store the validity interval. The current fact is the edge whose interval contains now.
+## When tables stop being enough
 
-### Access on derived data
-
-Chunks copy the document ACL so the filter does not join at query time. Entities, aliases, and edges do not get a free pass because they are "just names." A restricted service name is restricted information. The policy is: show the derived row only when the caller can read a source that supports it.
-
-```sql
-CREATE OR REPLACE FUNCTION acl_allows(row_acl text[]) RETURNS boolean
-LANGUAGE sql STABLE AS $$
-  SELECT 'public' = ANY (row_acl)
-      OR row_acl && app_groups()
-      OR ('user:' || coalesce(current_setting('app.user', true), '')) = ANY (row_acl)
-$$;
-
-ALTER TABLE chunks ENABLE ROW LEVEL SECURITY;
-ALTER TABLE chunks FORCE ROW LEVEL SECURITY;
-CREATE POLICY chunks_acl ON chunks FOR SELECT USING (acl_allows(acl));
-```
-
-`FORCE ROW LEVEL SECURITY` matters. Without it, the table owner bypasses the policy. The search role is not the owner.
-
-## Retrieval: hybrid search, fusion, and one hop
-
-Lexical search and vector search produce scores on different scales. Reciprocal rank fusion ignores the scores and uses rank. A chunk that places well in more than one list rises. The constant 60 is the usual default. I kept it.
-
-```sql
--- Lexical candidates. Row-level security hides chunks the caller cannot read.
-SELECT c.id, c.document_id, c.heading, c.content
-FROM chunks c
-WHERE c.tsv @@ query_tsquery
-ORDER BY ts_rank_cd(c.tsv, query_tsquery) DESC, c.id
-LIMIT candidate_limit;
-
--- Vector candidates. The same policy applies to this scan.
-SELECT c.id, c.document_id, c.heading, c.content
-FROM chunks c
-ORDER BY c.embedding <=> query_embedding
-LIMIT candidate_limit;
-```
-
-The graph list is a third candidate list. Seed entities come from alias resolution. Neighbors are one hop away. Chunks linked to a seed weigh more than chunks linked only to a neighbor.
-
-```sql
-WITH seeds AS (
-  SELECT unnest(seed_ids) AS id
-),
-nbr AS (
-  SELECT dst_id AS id FROM edges WHERE src_id IN (SELECT id FROM seeds)
-  UNION
-  SELECT src_id FROM edges WHERE dst_id IN (SELECT id FROM seeds)
-),
-scored AS (
-  SELECT ce.chunk_id,
-         SUM(CASE WHEN ce.entity_id IN (SELECT id FROM seeds) THEN 2 ELSE 1 END) AS w
-  FROM chunk_entities ce
-  WHERE ce.entity_id IN (SELECT id FROM seeds)
-     OR ce.entity_id IN (SELECT id FROM nbr)
-  GROUP BY ce.chunk_id
-)
-SELECT c.id, c.document_id, c.heading, c.content
-FROM scored s
-JOIN chunks c ON c.id = s.chunk_id
-ORDER BY s.w DESC, c.id
-LIMIT candidate_limit;
-```
-
-Fusion, in the same spirit as the POC, which applied it after the three lists came back:
-
-```sql
--- ranks are 1-based positions inside each candidate list
-SELECT chunk_id,
-       SUM(1.0 / (60 + rank)) AS rrf
-FROM (
-  SELECT chunk_id, rank FROM lexical_ranks
-  UNION ALL
-  SELECT chunk_id, rank FROM vector_ranks
-  UNION ALL
-  SELECT chunk_id, rank FROM graph_ranks
-) lists
-GROUP BY chunk_id
-ORDER BY rrf DESC;
-```
-
-Then the cross-encoder reranks the head of that list. Expansion helps when the question names one entity and the answer sits on a neighbor. It does not, by itself, place every required document in the top five. That showed up in the blind sets: cross-entity questions hit 8/8 and 12/12 on "any gold document," and 2/8 and 1/12 on "every gold document."
-
-On the first blind set, one cross-entity question counted as a hit with gold documents at ranks 2, 8, and 20. A user who reads only the top five sees one of the three sources.
-
-## When the tables are no longer enough
-
-Stay on the relational store while these are true:
-
-- The evaluation questions are answered by passages, aliases, and one-hop neighbors.
-- The ontology fits on a page.
-- Access control, transactions, and the source documents already live in that store.
-- Freshness is a hash-and-upsert problem, not a graph-rebuild problem.
-
-Move a workload to a graph-oriented system when the evaluation set shows a different shape of question:
-
-- **Multi-hop.** "Which services depend on the datastore owned by the team that owns this API?" needs a path, a path filter, and a latency budget. Repeated path queries are the usual reason to add a graph database.
-- **Corpus-wide.** "What did this design history decide about retention?" needs a summary over many documents. Community summaries are one approach. They are derived data, so they inherit the strictest ACL of their sources, and they go stale when a source changes.
-- **Changing facts.** "Who owned this service during the March incident?" needs validity intervals and a query time. A temporal graph is useful when that question is common. The interval columns can also live on the edge table until the query pattern outgrows it.
-
-Adding the tool before those questions are in the evaluation set creates a second copy of the corpus. The second copy then needs its own freshness, its own access control, and its own leak test.
+Stay on the relational database while the questions are answered by passages, nicknames, and one step across the graph. The ontology fits on a page, and the same database already enforces access. Move a workload when the evaluation questions change shape. A path such as "which services depend on the queue owned by the team that owns this API?" is a reason to look at a graph database. A question about themes across many design docs is a reason to look at a corpus summary, in the style of GraphRAG or LightRAG. "Who owned this service during the March incident?" needs dates on the facts, in the style of a temporal graph such as Graphiti. None of those tools was measured in this POC. Add one only when the questions need it. The second copy of the data still needs freshness, access control, and a leak test.
 
 ## Reference architecture
 
 ![Sources flow through hashed documents and structured chunks into lexical, vector, and graph indexes. Retrieval filters by access, fuses, reranks, and returns cited passages.](/images/knowledge-graph-pitfalls/architecture.svg)
 
-The same path, in order:
-
-1. Ingest a source document with its URL, author, update time, content hash, and ACL.
-2. Split it on headings and copy the ACL onto each chunk.
-3. Update the lexical index, the vector index, and the small graph.
-4. At query time, hide every chunk, entity, alias, and edge the caller cannot read.
-5. Fuse the lexical, vector, and graph lists, rerank the head, and return passages with their document and section.
-
-The same path serves a person and an agent. Both call one search API. The API sets the caller identity, runs the filtered retrieval, and returns passages with document keys and headings. An agent that needs a citation uses those fields. It does not get a wider index than the person.
-
-Ingest is the other half. A source change updates the document hash. Changed documents replace their chunks, embeddings, and entity links. Added or removed documents rebuild the affected part of the ontology. Access changes travel on the same path as text changes.
-
-Cost in the POC stayed small because the models ran locally. Embedding 214 documents took 37.86 seconds. Extrapolated, that is 176.9 seconds of embedding time per 1,000 documents on the machine used for the measurement, and $0 of embedding API spend. The tables and indexes were 9.59 MB for this corpus. Those figures describe this corpus and this machine. They are not a capacity plan.
-
-## Evaluation of graph-backed retrieval
-
-A single hit rate hides the failures that matter for a graph. I would keep this set of measurements on every change:
-
-| Check | What it catches |
-|---|---|
-| Top-5 hit rate, by question type | Direct, alias, and cross-entity questions fail differently |
-| Every gold document in the top 5 | A multi-document question that returned only one source |
-| Gold document present in the candidate pool | Recall failure versus ranking failure |
-| Ablation: no reranker, no graph list | Which stage moved the score |
-| Leak test: restricted names in results, aliases, expansion, and debug | Graph and logs bypassing chunk ACLs |
-| Freshness: edit, delete, ACL revoke | Index lag |
-| Latency with access control on | The cost of filtering the graph |
-
-Also record who wrote the questions, and whether the system was tuned on them. The POC builder-written set at 96.3 percent and the first blind set at 82.6 percent are the same retriever. The second blind set at 29/30 shows that a blind set can still be easy. Report all three, and do not average them into one number.
-
-For graph changes, add two checks. Sample extracted edges against the source chunks. And confirm that a user who cannot read the source cannot resolve the alias or walk the edge.
+A person and an agent use the same search API. The API hides what the caller cannot read, and returns passages with the document and the section. A source change updates the document, its chunks, and its links in the graph. A permission change travels on the same path as a text change.
 
 ## Best practices
 
-- Write the questions before the schema. Include alias questions and questions that need more than one document.
-- Keep a blind evaluation set. Retire it once it has been used for tuning.
-- Store provenance on documents, chunks, entities, and edges.
-- Chunk on structure, and measure length in tokens.
-- Search with a lexical index and a vector index. Fuse ranks. Rerank the head of the list.
-- Use a small, fixed ontology. Import ids from existing catalogs.
+- Write the questions before the schema. Include nicknames, and questions that need more than one document.
+- Keep a blind evaluation set. Replace it after you tune on it.
+- Store the source on documents, chunks, and relations.
+- Split documents on headings, and measure chunk length in tokens.
+- Search with keywords and vectors. Merge the ranks. Rerank the top of the list.
+- Keep a small, fixed set of entity types. Import ids from existing catalogs.
 - Resolve aliases from a curated table. Sample anything a model generates.
-- Put validity intervals on facts that change. Close an edge when the fact ends.
-- Enforce access before ranking, on chunks and on derived graph data.
-- Refresh from source changes, including deletes and ACL changes. Alert on lag.
-- Return citations. Do not treat an uncited paragraph as an answer.
-- Add a graph database, a corpus summarizer, or a temporal graph when the evaluation questions need multi-hop paths, corpus-wide views, or historical facts.
+- Put dates on facts that change. Close a relation when the fact ends.
+- Enforce access before ranking, on passages and on the graph.
+- Refresh when a source document is edited, deleted, or re-permissioned.
+- Return citations with every answer.
+- Add a graph database or a corpus summary only when the questions need longer paths or a view of the whole collection.
 - Give people and agents the same search API and the same access filter.
 
 ## What the POC taught
 
-The builder-written score was the high one. The first blind set was the honest one for that retriever: 82.6 percent top-5, alias questions at 3/7, and complete multi-document recall at 2/8. The second blind set scored 29/30 and still returned every gold document in the top five for only 1 of 12 cross-entity questions. Evaluation design decided what I was allowed to conclude.
+- Questions written by the builder scored about 96 percent. A blind set scored about 83 percent. Without the reranker, that blind score fell to about 57 percent.
+- Chunk search had 0 leaks. Entity names still leaked until the graph tables got row-level security.
+- Generated aliases did not help. A curated alias list is the safer start.
+- Questions that needed several documents rarely returned all of them: about 2 in 8, and about 1 in 12, on the two blind sets.
 
-The reranker was the stage I would not ship without. Removing it cost more than removing the graph list. The graph list was a small gain on the builder-written set, and the multi-document questions still came back incomplete.
-
-Access control on chunks was not enough. Entity names leaked until the ontology tables inherited visibility from readable chunks. The leak test then passed, at a latency cost of about 50 ms on that measurement.
-
-Generated aliases and query rewrite did not earn their cost on these sets. Widening the candidate pool recovered recall and left the missed documents far below the rerank window.
-
-The limits stay attached to those lessons. The corpus is 214 documents, mostly one public design repository plus 18 synthetic pages. The ACLs are examples. Lexical ranking is `ts_rank_cd`. The embedding model truncates at 512 tokens, and 35 chunks exceed that cap. A larger corpus, real group sync, and true BM25 can move the absolute scores. The failure modes are the part I expect to see again: easy questions written by the builder, access checks that stop at the chunk table, aliases that add noise, and multi-document questions scored as if one source were enough.
+The limits are part of those lessons. The corpus is small, the permissions are examples, keyword ranking is not true BM25, and the embedding model cuts text off at 512 tokens. A larger corpus and real group sync can move the scores. The failures I expect to see again are easy questions written by the builder, access checks that stop at the document, noisy aliases, and multi-document questions scored as if one source were enough.
 {% endraw %}
